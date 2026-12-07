@@ -1,0 +1,2222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrintFlow CRM — Office Daily Update & Order Manager</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- SheetJS CDN for client-side Excel (.xlsx, .xls, .csv) parsing -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <style>
+    /* Custom scrollbar for sleek SaaS look */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Print styles for Month-End Report */
+    @media print {
+      body { background: #ffffff !important; }
+      #sidebar, #mobileOverlay, #topHeader, .no-print { display: none !important; }
+      #mainContent { margin-left: 0 !important; padding: 0 !important; width: 100% !important; }
+      .print-break-inside { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-brand-100 selection:text-brand-900">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileOverlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <div class="min-h-screen flex">
+    <!-- ==================== SIDEBAR ==================== -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-slate-200 flex flex-col transition-transform duration-200 ease-in-out -translate-x-full lg:translate-x-0 shadow-xl">
+      <!-- Brand Logo -->
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 flex items-center justify-center text-white shadow-md">
+            <i data-lucide="printer" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-base font-bold text-white leading-tight tracking-tight">PrintFlow CRM</h1>
+            <p class="text-[11px] text-slate-400 font-medium">Office Daily Sheet</p>
+          </div>
+        </div>
+        <button class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800" onclick="toggleSidebar(false)" aria-label="Close Menu">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Workspace</p>
+
+        <button onclick="switchView('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors bg-brand-600 text-white shadow-sm">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Dashboard &amp; Orders</span>
+        </button>
+
+        <button onclick="switchView('delivery')" data-nav="delivery" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+          <span class="flex items-center gap-3">
+            <i data-lucide="truck" class="w-4 h-4"></i>
+            <span>Delivery Tracker</span>
+          </span>
+          <span id="badgeInProgress" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-500/20 text-amber-300">0</span>
+        </button>
+
+        <button onclick="switchView('due')" data-nav="due" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+          <span class="flex items-center gap-3">
+            <i data-lucide="wallet" class="w-4 h-4"></i>
+            <span>Due Ledger</span>
+          </span>
+          <span id="badgeDueCount" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-500/20 text-rose-300">0</span>
+        </button>
+
+        <button onclick="switchView('report')" data-nav="report" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Month-End Report</span>
+        </button>
+
+        <!-- Data Management Section -->
+        <div class="pt-6 mt-6 border-t border-slate-800">
+          <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Data &amp; Backup</p>
+
+          <button onclick="openImportModal()" class="w-full flex items-center gap-3 px-3 py-2.5 mb-1 rounded-xl text-sm font-semibold bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 hover:text-emerald-200 border border-emerald-500/20 transition-colors">
+            <i data-lucide="file-up" class="w-4 h-4 text-emerald-400"></i>
+            <span>Import Excel (.xlsx)</span>
+          </button>
+
+          <button onclick="exportCSV()" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i>
+            <span>Export CSV (Excel)</span>
+          </button>
+
+          <button onclick="backupJSON()" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+            <i data-lucide="download" class="w-4 h-4 text-sky-400"></i>
+            <span>Backup JSON</span>
+          </button>
+
+          <button onclick="document.getElementById('restoreInput').click()" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+            <i data-lucide="upload" class="w-4 h-4 text-indigo-400"></i>
+            <span>Restore JSON</span>
+          </button>
+          <input type="file" id="restoreInput" accept=".json" class="hidden" onchange="restoreJSON(event)" />
+
+          <button onclick="openConfirmModal('Clear All Data?', 'This will permanently delete all saved orders from this browser. Make sure you have exported a backup first.', clearAllData)" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors mt-1">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>Clear All Data</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="p-4 border-t border-slate-800 bg-slate-950/40">
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Local Browser Storage</span>
+        </div>
+        <p id="totalStoredCount" class="text-[11px] text-slate-500 mt-1">0 total orders saved</p>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <div id="mainContent" class="flex-1 lg:ml-64 flex flex-col min-w-0">
+
+      <!-- TOP HEADER BAR -->
+      <header id="topHeader" class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- Left: Hamburger + Page Title -->
+          <div class="flex items-center gap-3">
+            <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100" aria-label="Open Menu">
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div>
+              <h2 id="pageTitle" class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Dashboard &amp; Orders</h2>
+              <p id="pageSubtitle" class="text-xs text-slate-500 hidden sm:block">Track daily printing orders, deliveries, and dues</p>
+            </div>
+          </div>
+
+          <!-- Right: Month Picker + Import Excel + New Order CTA -->
+          <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <!-- Dynamic Month Selector -->
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+              <i data-lucide="calendar" class="w-4 h-4 text-slate-500 ml-2 mr-1 hidden sm:block"></i>
+              <select id="monthSelect" onchange="onMonthChange()" class="bg-white text-slate-800 text-xs sm:text-sm font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer">
+                <option value="ALL">All Months</option>
+              </select>
+            </div>
+
+            <!-- Import Excel Button -->
+            <button onclick="openImportModal()" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all">
+              <i data-lucide="file-up" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">Import Excel</span>
+              <span class="sm:hidden">Import</span>
+            </button>
+
+            <!-- + New Order Button -->
+            <button onclick="openOrderModal()" class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm shadow-brand-600/20 transition-all">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>New Order</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- PAGE BODY -->
+      <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-6">
+
+        <!-- Demo Data Hint Banner -->
+        <div id="demoBanner" class="hidden no-print bg-gradient-to-r from-indigo-50 via-brand-50 to-emerald-50 border border-brand-200/70 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-700">
+              <span class="font-bold text-slate-900">Sample data loaded.</span> Have an existing Excel sheet like <span class="font-semibold text-brand-700">OFFICE Daily Update Sheet 2025_2026.xlsx</span>? Import all sheets in one click!
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="openImportModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors">
+              Import Excel (.xlsx)
+            </button>
+            <button onclick="dismissDemoBanner()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-white/60" aria-label="Dismiss">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- ==================== KPI SUMMARY CARDS (Visible on Dashboard & Report) ==================== -->
+        <section id="kpiSection" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <!-- KPI 1: Total Amount -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Amount</span>
+              <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <i data-lucide="receipt" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <p id="kpiTotalAmount" class="text-2xl font-extrabold text-slate-900 mt-2">৳ 0</p>
+            <div class="flex items-center justify-between mt-2 text-xs text-slate-500">
+              <span id="kpiTotalOrders" class="font-medium text-slate-600">0 Orders</span>
+              <span id="kpiTotalDiscount" class="text-slate-400">Disc: ৳ 0</span>
+            </div>
+          </div>
+
+          <!-- KPI 2: Total Paid -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Paid</span>
+              <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <p id="kpiTotalPaid" class="text-2xl font-extrabold text-emerald-600 mt-2">৳ 0</p>
+            <div class="mt-2.5">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-slate-500">Collection Rate</span>
+                <span id="kpiCollectionPct" class="font-bold text-emerald-600">0%</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="kpiCollectionBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 3: Total Due -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Due</span>
+              <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <i data-lucide="alert-circle" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <p id="kpiTotalDue" class="text-2xl font-extrabold text-rose-600 mt-2">৳ 0</p>
+            <div class="flex items-center justify-between mt-2 text-xs">
+              <span id="kpiDueOrders" class="font-semibold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">0 Due Orders</span>
+              <button onclick="switchView('due')" class="text-brand-600 hover:underline font-medium no-print">View Ledger &rarr;</button>
+            </div>
+          </div>
+
+          <!-- KPI 4: Delivery Status -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Delivery Status</span>
+              <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <i data-lucide="package-check" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mt-3 text-center">
+              <div class="bg-amber-50/80 rounded-xl py-1.5 px-1">
+                <p id="kpiInProgress" class="text-lg font-extrabold text-amber-700 leading-none">0</p>
+                <p class="text-[10px] font-semibold text-amber-600 mt-1">In Prog.</p>
+              </div>
+              <div class="bg-sky-50/80 rounded-xl py-1.5 px-1">
+                <p id="kpiDone" class="text-lg font-extrabold text-sky-700 leading-none">0</p>
+                <p class="text-[10px] font-semibold text-sky-600 mt-1">Done</p>
+              </div>
+              <div class="bg-emerald-50/80 rounded-xl py-1.5 px-1">
+                <p id="kpiDelivered" class="text-lg font-extrabold text-emerald-700 leading-none">0</p>
+                <p class="text-[10px] font-semibold text-emerald-600 mt-1">Delivered</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 1: DASHBOARD & ORDERS ==================== -->
+        <section id="view-dashboard" class="space-y-4">
+          <!-- Filter Pills & Search Bar -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <!-- Status Filter Pills -->
+            <div class="flex items-center gap-1.5 flex-wrap" id="filterPills">
+              <button onclick="setFilter('All')" data-filter="All" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition-colors">All</button>
+              <button onclick="setFilter('In Progress')" data-filter="In Progress" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">In Progress</button>
+              <button onclick="setFilter('Done')" data-filter="Done" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">Done</button>
+              <button onclick="setFilter('Delivered')" data-filter="Delivered" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">Delivered</button>
+              <button onclick="setFilter('Due Only')" data-filter="Due Only" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors">Due Only</button>
+              <button onclick="setFilter('Cancelled')" data-filter="Cancelled" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">Cancelled</button>
+            </div>
+
+            <!-- Search Box -->
+            <div class="relative w-full md:w-72">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="searchInput" oninput="onSearchInput()" placeholder="Search memo, customer, phone..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all" />
+            </div>
+          </div>
+
+          <!-- Orders Table Card -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th class="py-3.5 px-4">Date &amp; Memo</th>
+                    <th class="py-3.5 px-4">Customer</th>
+                    <th class="py-3.5 px-4">Product &amp; Qty</th>
+                    <th class="py-3.5 px-4">Delivery</th>
+                    <th class="py-3.5 px-4">Payment</th>
+                    <th class="py-3.5 px-4 text-right">Total / Paid / Due</th>
+                    <th class="py-3.5 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="ordersTableBody" class="divide-y divide-slate-100 text-sm">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+            <div id="emptyOrdersState" class="hidden py-12 text-center">
+              <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="inbox" class="w-6 h-6"></i>
+              </div>
+              <p class="text-slate-700 font-semibold">No orders found</p>
+              <p class="text-xs text-slate-500 mt-1">Try changing the month filter, search query, or add a new order.</p>
+            </div>
+            <!-- Pagination Bar -->
+            <div id="ordersPagination" class="hidden px-4 py-3 border-t border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+              <span id="paginationInfo">Showing 1–50 of 0 orders</span>
+              <div class="flex items-center gap-1.5">
+                <button id="prevPageBtn" onclick="changePage(-1)" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-semibold disabled:opacity-40 disabled:pointer-events-none transition-colors">
+                  &larr; Prev
+                </button>
+                <span id="pageIndicator" class="px-3 py-1.5 font-bold text-slate-800">Page 1 of 1</span>
+                <button id="nextPageBtn" onclick="changePage(1)" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 font-semibold disabled:opacity-40 disabled:pointer-events-none transition-colors">
+                  Next &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: DELIVERY TRACKER (KANBAN) ==================== -->
+        <section id="view-delivery" class="hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <!-- Column 1: In Progress -->
+            <div class="bg-amber-50/50 rounded-2xl border border-amber-200/70 p-4 flex flex-col">
+              <div class="flex items-center justify-between mb-3 pb-2 border-b border-amber-200/60">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                  <h3 class="font-bold text-amber-900 text-sm">In Progress</h3>
+                </div>
+                <span id="colCountInProgress" class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">0</span>
+              </div>
+              <div id="kanbanInProgress" class="space-y-3 flex-1"></div>
+            </div>
+
+            <!-- Column 2: Done / Ready -->
+            <div class="bg-sky-50/50 rounded-2xl border border-sky-200/70 p-4 flex flex-col">
+              <div class="flex items-center justify-between mb-3 pb-2 border-b border-sky-200/60">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                  <h3 class="font-bold text-sky-900 text-sm">Done / Ready for Pickup</h3>
+                </div>
+                <span id="colCountDone" class="px-2 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800">0</span>
+              </div>
+              <div id="kanbanDone" class="space-y-3 flex-1"></div>
+            </div>
+
+            <!-- Column 3: Delivered -->
+            <div class="bg-emerald-50/50 rounded-2xl border border-emerald-200/70 p-4 flex flex-col">
+              <div class="flex items-center justify-between mb-3 pb-2 border-b border-emerald-200/60">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                  <h3 class="font-bold text-emerald-900 text-sm">Delivered</h3>
+                </div>
+                <span id="colCountDelivered" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">0</span>
+              </div>
+              <div id="kanbanDelivered" class="space-y-3 flex-1 max-h-[680px] overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: DUE LEDGER ==================== -->
+        <section id="view-due" class="hidden space-y-4">
+          <div class="bg-gradient-to-r from-rose-600 to-rose-500 rounded-2xl p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-rose-100">Total Outstanding Due</p>
+              <h3 id="dueLedgerTotal" class="text-3xl font-extrabold mt-1">৳ 0</h3>
+              <p id="dueLedgerSubtitle" class="text-xs text-rose-100 mt-1">0 unpaid orders in selected period</p>
+            </div>
+            <button onclick="exportCSV(true)" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-sm font-semibold backdrop-blur-xs transition-colors self-start sm:self-center">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Export Due List (CSV)</span>
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th class="py-3.5 px-4">Memo &amp; Date</th>
+                    <th class="py-3.5 px-4">Customer &amp; Phone</th>
+                    <th class="py-3.5 px-4">Product</th>
+                    <th class="py-3.5 px-4 text-right">Total</th>
+                    <th class="py-3.5 px-4 text-right">Paid</th>
+                    <th class="py-3.5 px-4 text-right">Remaining Due</th>
+                    <th class="py-3.5 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="dueTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+            <div id="emptyDueState" class="hidden py-12 text-center">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-500 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="party-popper" class="w-6 h-6"></i>
+              </div>
+              <p class="text-slate-700 font-semibold">All dues are cleared!</p>
+              <p class="text-xs text-slate-500 mt-1">No unpaid balances found for the selected period.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: MONTH-END REPORT ==================== -->
+        <section id="view-report" class="hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+            <div>
+              <h3 id="reportPeriodTitle" class="text-base font-bold text-slate-900">Month-End Financial Statement</h3>
+              <p class="text-xs text-slate-500">Visual breakdown of collected revenue, dues, and daily sales</p>
+            </div>
+            <button onclick="window.print()" class="no-print inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              <span>Print Report</span>
+            </button>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 print-break-inside">
+            <!-- Paid vs Due Doughnut -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col">
+              <h4 class="text-sm font-bold text-slate-800 mb-4">Paid vs. Due Breakdown</h4>
+              <div class="relative flex-1 min-h-[240px] flex items-center justify-center">
+                <canvas id="paidDueChart"></canvas>
+              </div>
+            </div>
+
+            <!-- Daily Sales Bar Chart -->
+            <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col">
+              <h4 class="text-sm font-bold text-slate-800 mb-4">Daily Billed &amp; Collected Trend</h4>
+              <div class="relative flex-1 min-h-[240px]">
+                <canvas id="dailySalesChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Financial Summary Table -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs print-break-inside">
+            <h4 class="text-sm font-bold text-slate-800 mb-3">Financial Summary</h4>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-xs text-slate-500">Gross Billed</p>
+                <p id="repGross" class="text-lg font-extrabold text-slate-900 mt-1">৳ 0</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-xs text-slate-500">Total Discount</p>
+                <p id="repDiscount" class="text-lg font-extrabold text-slate-700 mt-1">৳ 0</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                <p class="text-xs text-emerald-700">Total Cash Collected</p>
+                <p id="repPaid" class="text-lg font-extrabold text-emerald-700 mt-1">৳ 0</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-100">
+                <p class="text-xs text-rose-700">Total Receivable (Due)</p>
+                <p id="repDue" class="text-lg font-extrabold text-rose-700 mt-1">৳ 0</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT ORDER ==================== -->
+  <div id="orderModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+        <div>
+          <h3 id="orderModalTitle" class="text-lg font-bold text-slate-900">New Order</h3>
+          <p class="text-xs text-slate-500">Enter daily order details below</p>
+        </div>
+        <button onclick="closeOrderModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Form Body -->
+      <form id="orderForm" onsubmit="saveOrder(event)" class="p-6 overflow-y-auto space-y-4">
+        <input type="hidden" id="orderId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+            <input type="date" id="fDate" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Memo No *</label>
+            <input type="text" id="fMemo" required placeholder="e.g. 4201" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Delivery Status</label>
+            <select id="fDeliveryStatus" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="In Progress">In Progress</option>
+              <option value="Done">Done</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Customer Name *</label>
+            <input type="text" id="fCustomer" required placeholder="e.g. Raj Vai" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Phone No</label>
+            <input type="tel" id="fPhone" placeholder="e.g. 017XXXXXXXX" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Product / Service *</label>
+            <input type="text" id="fProduct" list="productList" required placeholder="Type or select product..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <datalist id="productList">
+              <option value="PVC"></option>
+              <option value="Cutting Sticker"></option>
+              <option value="Vinyl"></option>
+              <option value="Vinyl + GL"></option>
+              <option value="Number Plate"></option>
+              <option value="Inject"></option>
+              <option value="DTF Print"></option>
+              <option value="T-Shirt Print"></option>
+              <option value="Visiting Card"></option>
+              <option value="Crest"></option>
+              <option value="Key Ring"></option>
+              <option value="White Mug"></option>
+              <option value="Magic Mug"></option>
+              <option value="X-Banner"></option>
+              <option value="Jersey"></option>
+              <option value="ID Card"></option>
+              <option value="Photo Frame"></option>
+              <option value="PVC + Feston"></option>
+              <option value="Medeal"></option>
+              <option value="Liflet"></option>
+            </datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Quantity</label>
+            <input type="text" id="fQty" placeholder="e.g. 50sft or 10 pcs" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <!-- Billing Box -->
+        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Total Amount (৳) *</label>
+              <input type="number" id="fTotal" min="0" step="any" required oninput="recalcFormTotals()" placeholder="0" class="w-full px-3 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Discount (৳)</label>
+              <input type="number" id="fDiscount" min="0" step="any" value="0" oninput="recalcFormTotals()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-semibold text-slate-700">Paid Amount (৳)</label>
+                <button type="button" onclick="setFullPaid()" class="text-[11px] font-bold text-emerald-600 hover:underline">Full Paid</button>
+              </div>
+              <input type="number" id="fPaid" min="0" step="any" value="0" oninput="recalcFormTotals()" class="w-full px-3 py-2 text-sm font-bold text-emerald-700 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-slate-200/80 text-sm">
+            <span class="text-slate-600 font-medium">Calculated Due:</span>
+            <div class="flex items-center gap-2">
+              <span id="fDuePreview" class="text-base font-extrabold text-rose-600">৳ 0</span>
+              <span id="fPaymentStatusPreview" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Paid</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Delivery Date (Optional)</label>
+            <input type="date" id="fDeliveryDate" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Note / Remarks</label>
+            <input type="text" id="fNote" placeholder="e.g. Urgent delivery, ID card ribbon..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeOrderModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition-colors">Save Order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: COLLECT DUE PAYMENT ==================== -->
+  <div id="payModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-emerald-50/60">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Collect Due Payment</h3>
+          <p class="text-xs text-slate-500">Record partial or full payment</p>
+        </div>
+        <button onclick="closePayModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="payForm" onsubmit="submitPayment(event)" class="p-6 space-y-4">
+        <input type="hidden" id="payOrderId" />
+        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 text-sm space-y-1">
+          <div class="flex justify-between">
+            <span class="text-slate-500">Customer:</span>
+            <span id="payCustomerName" class="font-bold text-slate-900">-</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Memo No:</span>
+            <span id="payMemoNo" class="font-semibold text-slate-700">-</span>
+          </div>
+          <div class="flex justify-between pt-1 border-t border-slate-200">
+            <span class="text-slate-500">Current Due:</span>
+            <span id="payCurrentDue" class="font-extrabold text-rose-600">৳ 0</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-slate-700">Amount Received Now (৳) *</label>
+            <button type="button" onclick="fillFullDue()" class="text-xs font-bold text-emerald-600 hover:underline">Pay Full Due</button>
+          </div>
+          <input type="number" id="payAmountInput" min="1" step="any" required class="w-full px-3.5 py-2.5 text-base font-bold text-emerald-700 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closePayModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Confirm Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SMART EXCEL IMPORTER ==================== -->
+  <div id="importModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-emerald-50/50">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Import from Excel (.xlsx / .xls / .csv)</h3>
+            <p class="text-xs text-slate-500">Supports multi-sheet workbooks like OFFICE Daily Update Sheet 2025_2026.xlsx</p>
+          </div>
+        </div>
+        <button onclick="closeImportModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-6 overflow-y-auto space-y-5 flex-1">
+        <!-- Drag & Drop Zone -->
+        <div id="excelDropZone" onclick="document.getElementById('excelFileInput').click()" class="border-2 border-dashed border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/30 rounded-2xl p-6 text-center cursor-pointer transition-all">
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelInput(event)" />
+          <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+          </div>
+          <p class="text-sm font-bold text-slate-800">Click to choose an Excel file or drag &amp; drop here</p>
+          <p id="excelFileNameDisplay" class="text-xs text-slate-500 mt-1">Accepts .xlsx, .xls, and .csv files — 100% processed locally in your browser</p>
+        </div>
+
+        <!-- Parsed Workbook Controls (Hidden until file loaded) -->
+        <div id="importConfigSection" class="hidden space-y-5">
+          <!-- Sheet Selection -->
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-sm font-bold text-slate-900">Select Sheets to Import</h4>
+                <p id="importSheetSummary" class="text-xs text-slate-500">0 sheets detected</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="toggleAllSheets(true)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700">Select All</button>
+                <button type="button" onclick="toggleAllSheets(false)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700">Deselect All</button>
+              </div>
+            </div>
+            <div id="sheetCheckboxList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-44 overflow-y-auto pr-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Import Mode Selector -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex items-start gap-3 p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer" id="modeReplaceLabel">
+              <input type="radio" name="importMode" value="replace" checked onchange="updateImportModeUI()" class="mt-0.5 accent-emerald-600" />
+              <div>
+                <p class="text-sm font-bold text-slate-900">Replace Current Data</p>
+                <p class="text-xs text-slate-500 mt-0.5">Recommended for first-time import to replace sample demo data.</p>
+              </div>
+            </label>
+            <label class="flex items-start gap-3 p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 cursor-pointer" id="modeMergeLabel">
+              <input type="radio" name="importMode" value="merge" onchange="updateImportModeUI()" class="mt-0.5 accent-emerald-600" />
+              <div>
+                <p class="text-sm font-bold text-slate-900">Merge &amp; Skip Duplicates</p>
+                <p class="text-xs text-slate-500 mt-0.5">Keeps existing orders and skips matching Memo + Date + Customer.</p>
+              </div>
+            </label>
+          </div>
+
+          <!-- Live Preview Table -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-slate-900">Live Preview (First 6 Parsed Orders)</h4>
+              <span id="previewTotalBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-100 text-brand-700">0 valid orders ready</span>
+            </div>
+            <div class="border border-slate-200 rounded-xl overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <th class="py-2 px-3">Date</th>
+                    <th class="py-2 px-3">Memo</th>
+                    <th class="py-2 px-3">Customer</th>
+                    <th class="py-2 px-3">Phone</th>
+                    <th class="py-2 px-3">Product</th>
+                    <th class="py-2 px-3">Delivery</th>
+                    <th class="py-2 px-3">Payment</th>
+                    <th class="py-2 px-3 text-right">Total</th>
+                    <th class="py-2 px-3 text-right">Due</th>
+                  </tr>
+                </thead>
+                <tbody id="importPreviewBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-6 py-4 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+        <p id="importFooterNote" class="text-xs text-slate-500">Select an Excel file to begin</p>
+        <div class="flex items-center gap-2.5">
+          <button type="button" onclick="closeImportModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200/70 transition-colors">Cancel</button>
+          <button type="button" id="confirmImportBtn" onclick="confirmExcelImport()" disabled class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:pointer-events-none text-white shadow-sm transition-colors">
+            Confirm Import
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CUSTOM CONFIRMATION ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center space-y-4">
+      <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h3 id="confirmTitle" class="text-lg font-bold text-slate-900">Are you sure?</h3>
+        <p id="confirmMessage" class="text-sm text-slate-500 mt-1">This action cannot be undone.</p>
+      </div>
+      <div class="flex items-center justify-center gap-2.5 pt-2">
+        <button onclick="closeConfirmModal()" class="flex-1 px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">Cancel</button>
+        <button id="confirmActionBtn" class="flex-1 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-xl transition-all">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMessage">Saved successfully</span>
+  </div>
+
+  <!-- ==================== APPLICATION JAVASCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 1. STATE & CONFIGURATION
+    // =========================================================================
+    const STORAGE_KEY = 'office_daily_crm_orders_v1';
+
+    let orders = [];
+    let currentView = 'dashboard';
+    let currentFilter = 'All';
+    let selectedMonth = 'ALL'; // 'YYYY-MM' or 'ALL'
+    let currentPage = 1;
+    const ROWS_PER_PAGE = 50;
+    let isDemoData = false;
+    let confirmCallback = null;
+
+    // Chart.js instances
+    let paidDueChartInstance = null;
+    let dailySalesChartInstance = null;
+
+    // Excel Importer temporary state
+    let parsedSheets = []; // [{ name, rows, selected }]
+
+    // Realistic pre-populated sample entries for December 2026
+    const SAMPLE_ORDERS = [
+      {
+        id: 'ord_101',
+        date: '2026-12-01',
+        memoNo: '4197',
+        customerName: 'Raj Vai',
+        phone: '01711-223344',
+        product: 'PVC + Feston',
+        quantity: '40sft',
+        deliveryStatus: 'Delivered',
+        totalAmount: 1900,
+        discount: 0,
+        paidAmount: 1900,
+        deliveryDate: '2026-12-02',
+        note: 'Urgent shop front banner'
+      },
+      {
+        id: 'ord_102',
+        date: '2026-12-02',
+        memoNo: '4198',
+        customerName: 'Alvi',
+        phone: '01819-556677',
+        product: 'Medeal',
+        quantity: '15 pcs',
+        deliveryStatus: 'In Progress',
+        totalAmount: 1500,
+        discount: 0,
+        paidAmount: 500,
+        deliveryDate: '2026-12-08',
+        note: 'Ribbon included'
+      },
+      {
+        id: 'ord_103',
+        date: '2026-12-03',
+        memoNo: '4199',
+        customerName: 'Hellow German',
+        phone: '01912-889900',
+        product: 'PVC',
+        quantity: '50sft',
+        deliveryStatus: 'Delivered',
+        totalAmount: 2500,
+        discount: 100,
+        paidAmount: 2400,
+        deliveryDate: '2026-12-04',
+        note: 'High gloss finish'
+      },
+      {
+        id: 'ord_104',
+        date: '2026-12-04',
+        memoNo: '4200',
+        customerName: 'Asif',
+        phone: '01675-112233',
+        product: 'Cutting Sticker',
+        quantity: '20sft',
+        deliveryStatus: 'Delivered',
+        totalAmount: 1200,
+        discount: 0,
+        paidAmount: 1200,
+        deliveryDate: '2026-12-04',
+        note: ''
+      },
+      {
+        id: 'ord_105',
+        date: '2026-12-05',
+        memoNo: '3001',
+        customerName: 'Mahi Office',
+        phone: '01755-443322',
+        product: 'White Mug',
+        quantity: '2 pcs',
+        deliveryStatus: 'Delivered',
+        totalAmount: 350,
+        discount: 0,
+        paidAmount: 0,
+        deliveryDate: '2026-12-05',
+        note: 'Corporate due account'
+      },
+      {
+        id: 'ord_106',
+        date: '2026-12-05',
+        memoNo: '3004',
+        customerName: 'Muzahid Vai',
+        phone: '01712-998877',
+        product: 'Visiting Card',
+        quantity: '1000',
+        deliveryStatus: 'Delivered',
+        totalAmount: 2100,
+        discount: 0,
+        paidAmount: 2100,
+        deliveryDate: '2026-12-06',
+        note: 'Matte lamination'
+      },
+      {
+        id: 'ord_107',
+        date: '2026-12-06',
+        memoNo: '3005',
+        customerName: 'Badhon',
+        phone: '01844-667788',
+        product: 'Cutting Sticker',
+        quantity: '3sft',
+        deliveryStatus: 'In Progress',
+        totalAmount: 600,
+        discount: 0,
+        paidAmount: 200,
+        deliveryDate: '2026-12-08',
+        note: 'Bike sticker custom'
+      },
+      {
+        id: 'ord_108',
+        date: '2026-12-07',
+        memoNo: '3006',
+        customerName: 'Moto Valley',
+        phone: '01799-334455',
+        product: 'Number Plate',
+        quantity: '4 pcs',
+        deliveryStatus: 'Done',
+        totalAmount: 1600,
+        discount: 0,
+        paidAmount: 600,
+        deliveryDate: '2026-12-07',
+        note: 'Ready for pickup'
+      }
+    ];
+
+    // =========================================================================
+    // 2. UTILITY & CALCULATION HELPERS
+    // =========================================================================
+    function formatBDT(amount) {
+      const num = Math.round(Number(amount) || 0);
+      return '৳ ' + num.toLocaleString('en-IN');
+    }
+
+    function calcDue(order) {
+      const total = Number(order.totalAmount) || 0;
+      const discount = Number(order.discount) || 0;
+      const paid = Number(order.paidAmount) || 0;
+      return Math.max(0, total - discount - paid);
+    }
+
+    function getPaymentStatus(order) {
+      if (order.deliveryStatus === 'Cancelled') return 'Cancelled';
+      const due = calcDue(order);
+      const paid = Number(order.paidAmount) || 0;
+      if (due <= 0) return 'Paid';
+      if (paid > 0) return 'Partial Due';
+      return 'Due';
+    }
+
+    function formatDateShort(dateStr) {
+      if (!dateStr) return '-';
+      const d = new Date(dateStr + 'T00:00:00');
+      if (isNaN(d)) return dateStr;
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function formatMonthTitle(ym) {
+      if (!ym || ym === 'ALL') return 'All Months';
+      const [y, m] = ym.split('-');
+      const d = new Date(Number(y), Number(m) - 1, 1);
+      return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 3. LOCAL STORAGE MANAGEMENT
+    // =========================================================================
+    function loadOrders() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          orders = JSON.parse(raw);
+          isDemoData = false;
+        } else {
+          orders = [...SAMPLE_ORDERS];
+          isDemoData = true;
+          saveToStorage();
+        }
+      } catch (e) {
+        console.error('Failed to load orders:', e);
+        orders = [...SAMPLE_ORDERS];
+        isDemoData = true;
+      }
+      populateMonthDropdown(true);
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+      } catch (e) {
+        console.error('Storage save failed:', e);
+      }
+    }
+
+    function populateMonthDropdown(autoSelectLatest = false) {
+      const select = document.getElementById('monthSelect');
+      const monthSet = new Set();
+      orders.forEach(o => {
+        if (o.date && /^\d{4}-\d{2}/.test(o.date)) {
+          monthSet.add(o.date.slice(0, 7));
+        }
+      });
+      const sortedMonths = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+
+      let optionsHTML = `<option value="ALL">All Months (${orders.length})</option>`;
+      sortedMonths.forEach(ym => {
+        const count = orders.filter(o => (o.date || '').startsWith(ym)).length;
+        optionsHTML += `<option value="${ym}">${formatMonthTitle(ym)} (${count})</option>`;
+      });
+      select.innerHTML = optionsHTML;
+
+      if (autoSelectLatest && sortedMonths.length > 0) {
+        selectedMonth = sortedMonths[0];
+      } else if (selectedMonth !== 'ALL' && !monthSet.has(selectedMonth)) {
+        selectedMonth = sortedMonths.length > 0 ? sortedMonths[0] : 'ALL';
+      }
+      select.value = selectedMonth;
+    }
+
+    function getMonthFilteredOrders() {
+      if (!selectedMonth || selectedMonth === 'ALL') return [...orders];
+      return orders.filter(o => (o.date || '').startsWith(selectedMonth));
+    }
+
+    function dismissDemoBanner() {
+      isDemoData = false;
+      document.getElementById('demoBanner').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 4. NAVIGATION & RESPONSIVE SIDEBAR
+    // =========================================================================
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('mobileOverlay');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        overlay.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function switchView(view) {
+      currentView = view;
+      const views = ['dashboard', 'delivery', 'due', 'report'];
+      views.forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+      });
+
+      // Show KPI cards on Dashboard & Report
+      document.getElementById('kpiSection').classList.toggle('hidden', view !== 'dashboard' && view !== 'report');
+
+      // Update Sidebar Active State
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === view;
+        btn.classList.toggle('bg-brand-600', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-slate-300', !active);
+      });
+
+      // Update Header Titles
+      const meta = {
+        dashboard: ['Dashboard & Orders', 'Track daily printing orders, deliveries, and dues'],
+        delivery: ['Delivery Tracker', 'Visual workflow for In Progress, Done, and Delivered orders'],
+        due: ['Due Ledger', 'Manage unpaid customer balances and collect dues'],
+        report: ['Month-End Report', 'Financial summary, charts, and printable statement']
+      };
+      document.getElementById('pageTitle').textContent = meta[view][0];
+      document.getElementById('pageSubtitle').textContent = meta[view][1];
+
+      toggleSidebar(false);
+      renderAll();
+    }
+
+    function onMonthChange() {
+      selectedMonth = document.getElementById('monthSelect').value;
+      currentPage = 1;
+      renderAll();
+    }
+
+    function onSearchInput() {
+      currentPage = 1;
+      renderOrdersTable();
+      lucide.createIcons();
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      currentPage = 1;
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        const active = btn.dataset.filter === filter;
+        if (active) {
+          btn.className = 'filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition-colors';
+        } else if (btn.dataset.filter === 'Due Only') {
+          btn.className = 'filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors';
+        } else {
+          btn.className = 'filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors';
+        }
+      });
+      renderOrdersTable();
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 5. RENDERING ENGINE
+    // =========================================================================
+    function renderAll() {
+      document.getElementById('demoBanner').classList.toggle('hidden', !isDemoData);
+      const monthOrders = getMonthFilteredOrders();
+      renderKPIs(monthOrders);
+      renderOrdersTable();
+      if (currentView === 'delivery') renderDeliveryKanban(monthOrders);
+      if (currentView === 'due') renderDueLedger(monthOrders);
+      if (currentView === 'report') renderMonthReport(monthOrders);
+
+      document.getElementById('totalStoredCount').textContent = `${orders.length.toLocaleString()} total orders saved`;
+      lucide.createIcons();
+    }
+
+    function renderKPIs(monthOrders) {
+      const activeOrders = monthOrders.filter(o => o.deliveryStatus !== 'Cancelled');
+      let totalAmount = 0;
+      let totalDiscount = 0;
+      let totalPaid = 0;
+      let totalDue = 0;
+      let dueOrdersCount = 0;
+      let inProg = 0;
+      let done = 0;
+      let delivered = 0;
+
+      activeOrders.forEach(o => {
+        const t = Number(o.totalAmount) || 0;
+        const d = Number(o.discount) || 0;
+        const p = Number(o.paidAmount) || 0;
+        const due = calcDue(o);
+
+        totalAmount += t;
+        totalDiscount += d;
+        totalPaid += p;
+        totalDue += due;
+        if (due > 0) dueOrdersCount++;
+
+        if (o.deliveryStatus === 'In Progress') inProg++;
+        else if (o.deliveryStatus === 'Done') done++;
+        else if (o.deliveryStatus === 'Delivered') delivered++;
+      });
+
+      const netBillable = Math.max(0, totalAmount - totalDiscount);
+      const collectionPct = netBillable > 0 ? Math.min(100, Math.round((totalPaid / netBillable) * 100)) : 0;
+
+      document.getElementById('kpiTotalAmount').textContent = formatBDT(totalAmount);
+      document.getElementById('kpiTotalOrders').textContent = `${activeOrders.length} Active Orders`;
+      document.getElementById('kpiTotalDiscount').textContent = `Disc: ${formatBDT(totalDiscount)}`;
+
+      document.getElementById('kpiTotalPaid').textContent = formatBDT(totalPaid);
+      document.getElementById('kpiCollectionPct').textContent = `${collectionPct}%`;
+      document.getElementById('kpiCollectionBar').style.width = `${collectionPct}%`;
+
+      document.getElementById('kpiTotalDue').textContent = formatBDT(totalDue);
+      document.getElementById('kpiDueOrders').textContent = `${dueOrdersCount} Due Orders`;
+
+      document.getElementById('kpiInProgress').textContent = inProg;
+      document.getElementById('kpiDone').textContent = done;
+      document.getElementById('kpiDelivered').textContent = delivered;
+
+      // Sidebar badges
+      document.getElementById('badgeInProgress').textContent = inProg;
+      document.getElementById('badgeDueCount').textContent = dueOrdersCount;
+    }
+
+    function deliveryBadgeHTML(status) {
+      const styles = {
+        'In Progress': 'bg-amber-100 text-amber-800 border-amber-200',
+        'Done': 'bg-sky-100 text-sky-800 border-sky-200',
+        'Delivered': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        'Cancelled': 'bg-slate-100 text-slate-500 border-slate-200 line-through'
+      };
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${styles[status] || styles['In Progress']}">${escapeHTML(status)}</span>`;
+    }
+
+    function paymentBadgeHTML(status) {
+      const styles = {
+        'Paid': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        'Partial Due': 'bg-amber-50 text-amber-700 border-amber-200',
+        'Due': 'bg-rose-50 text-rose-700 border-rose-200',
+        'Cancelled': 'bg-slate-100 text-slate-400 border-slate-200'
+      };
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${styles[status] || styles['Due']}">${escapeHTML(status)}</span>`;
+    }
+
+    function changePage(delta) {
+      currentPage += delta;
+      renderOrdersTable();
+      lucide.createIcons();
+    }
+
+    function renderOrdersTable() {
+      const tbody = document.getElementById('ordersTableBody');
+      const emptyState = document.getElementById('emptyOrdersState');
+      const paginationBar = document.getElementById('ordersPagination');
+      const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+
+      let list = getMonthFilteredOrders();
+
+      // Apply Pill Filter
+      if (currentFilter === 'Due Only') {
+        list = list.filter(o => o.deliveryStatus !== 'Cancelled' && calcDue(o) > 0);
+      } else if (currentFilter !== 'All') {
+        list = list.filter(o => o.deliveryStatus === currentFilter);
+      }
+
+      // Apply Search Query
+      if (query) {
+        list = list.filter(o =>
+          (o.customerName || '').toLowerCase().includes(query) ||
+          (o.memoNo || '').toLowerCase().includes(query) ||
+          (o.phone || '').toLowerCase().includes(query) ||
+          (o.product || '').toLowerCase().includes(query) ||
+          (o.note || '').toLowerCase().includes(query)
+        );
+      }
+
+      // Sort newest date first, then memo desc
+      list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.memoNo).localeCompare(String(a.memoNo)));
+
+      if (list.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        paginationBar.classList.add('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      // Pagination calculations
+      const totalPages = Math.max(1, Math.ceil(list.length / ROWS_PER_PAGE));
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+      const startIdx = (currentPage - 1) * ROWS_PER_PAGE;
+      const pageItems = list.slice(startIdx, startIdx + ROWS_PER_PAGE);
+
+      if (list.length > ROWS_PER_PAGE) {
+        paginationBar.classList.remove('hidden');
+        document.getElementById('paginationInfo').textContent = `Showing ${startIdx + 1}–${Math.min(startIdx + ROWS_PER_PAGE, list.length)} of ${list.length} orders`;
+        document.getElementById('pageIndicator').textContent = `Page ${currentPage} of ${totalPages}`;
+        document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+        document.getElementById('nextPageBtn').disabled = currentPage >= totalPages;
+      } else {
+        paginationBar.classList.add('hidden');
+      }
+
+      tbody.innerHTML = pageItems.map(o => {
+        const due = calcDue(o);
+        const payStatus = getPaymentStatus(o);
+        const nextStatus = o.deliveryStatus === 'In Progress' ? 'Done' : (o.deliveryStatus === 'Done' ? 'Delivered' : null);
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <div class="font-bold text-slate-900">#${escapeHTML(o.memoNo)}</div>
+              <div class="text-xs text-slate-500">${formatDateShort(o.date)}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-semibold text-slate-800">${escapeHTML(o.customerName)}</div>
+              ${o.phone ? `<a href="tel:${escapeHTML(o.phone)}" class="text-xs text-brand-600 hover:underline inline-flex items-center gap-1"><i data-lucide="phone" class="w-3 h-3"></i>${escapeHTML(o.phone)}</a>` : '<span class="text-xs text-slate-400">No phone</span>'}
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-medium text-slate-800">${escapeHTML(o.product)}</div>
+              <div class="text-xs text-slate-500">Qty: <span class="font-semibold text-slate-700">${escapeHTML(o.quantity || '-')}</span>${o.note ? ` &bull; <span class="italic text-slate-400">${escapeHTML(o.note)}</span>` : ''}</div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <div class="flex flex-col items-start gap-1">
+                ${deliveryBadgeHTML(o.deliveryStatus)}
+                ${nextStatus ? `<button onclick="quickAdvanceStatus('${o.id}', '${nextStatus}')" class="text-[11px] font-semibold text-brand-600 hover:text-brand-800 hover:underline">Mark ${nextStatus} &rarr;</button>` : ''}
+              </div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              ${paymentBadgeHTML(payStatus)}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-right">
+              <div class="font-bold text-slate-900">${formatBDT(o.totalAmount)}</div>
+              <div class="text-xs">
+                <span class="text-emerald-600 font-medium">Paid: ${formatBDT(o.paidAmount)}</span>
+                ${due > 0 ? `<span class="text-rose-600 font-bold ml-1.5">Due: ${formatBDT(due)}</span>` : ''}
+              </div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-right">
+              <div class="inline-flex items-center gap-1">
+                ${due > 0 && o.deliveryStatus !== 'Cancelled' ? `<button onclick="openPayModal('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition-colors" title="Collect Due Payment">Pay Due</button>` : ''}
+                <button onclick="openOrderModal('${o.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors" title="Edit Order">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button onclick="confirmDeleteOrder('${o.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Delete Order">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderDeliveryKanban(monthOrders) {
+      const cols = {
+        'In Progress': [],
+        'Done': [],
+        'Delivered': []
+      };
+      monthOrders.forEach(o => {
+        if (cols[o.deliveryStatus]) cols[o.deliveryStatus].push(o);
+      });
+
+      document.getElementById('colCountInProgress').textContent = cols['In Progress'].length;
+      document.getElementById('colCountDone').textContent = cols['Done'].length;
+      document.getElementById('colCountDelivered').textContent = cols['Delivered'].length;
+
+      const buildCard = (o, nextStatus, nextLabel) => {
+        const due = calcDue(o);
+        return `
+          <div class="bg-white rounded-xl p-3.5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-xs font-bold text-brand-600">#${escapeHTML(o.memoNo)}</span>
+                <h4 class="font-bold text-slate-900 text-sm leading-snug">${escapeHTML(o.customerName)}</h4>
+              </div>
+              <span class="text-xs font-bold text-slate-700">${formatBDT(o.totalAmount)}</span>
+            </div>
+            <div class="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5">
+              <span class="font-semibold text-slate-800">${escapeHTML(o.product)}</span> &bull; Qty: ${escapeHTML(o.quantity || '-')}
+            </div>
+            <div class="flex items-center justify-between text-xs pt-1">
+              <span class="text-slate-400">${formatDateShort(o.date)}</span>
+              ${due > 0 ? `<span class="font-bold text-rose-600">Due: ${formatBDT(due)}</span>` : `<span class="font-bold text-emerald-600">Paid</span>`}
+            </div>
+            ${nextStatus ? `
+              <button onclick="quickAdvanceStatus('${o.id}', '${nextStatus}')" class="w-full py-1.5 rounded-lg bg-slate-900 hover:bg-brand-600 text-white text-xs font-semibold transition-colors">
+                ${nextLabel} &rarr;
+              </button>
+            ` : ''}
+          </div>
+        `;
+      };
+
+      document.getElementById('kanbanInProgress').innerHTML = cols['In Progress'].length
+        ? cols['In Progress'].map(o => buildCard(o, 'Done', 'Move to Done')).join('')
+        : '<p class="text-xs text-slate-400 text-center py-6">No orders in progress</p>';
+
+      document.getElementById('kanbanDone').innerHTML = cols['Done'].length
+        ? cols['Done'].map(o => buildCard(o, 'Delivered', 'Mark Delivered')).join('')
+        : '<p class="text-xs text-slate-400 text-center py-6">No orders ready</p>';
+
+      const deliveredSlice = cols['Delivered'].slice(0, 50);
+      document.getElementById('kanbanDelivered').innerHTML = deliveredSlice.length
+        ? deliveredSlice.map(o => buildCard(o, null, '')).join('') +
+          (cols['Delivered'].length > 50 ? `<p class="text-xs text-slate-500 text-center py-2 font-medium">Showing latest 50 of ${cols['Delivered'].length} delivered orders</p>` : '')
+        : '<p class="text-xs text-slate-400 text-center py-6">No delivered orders yet</p>';
+    }
+
+    function renderDueLedger(monthOrders) {
+      const dueList = monthOrders
+        .filter(o => o.deliveryStatus !== 'Cancelled' && calcDue(o) > 0)
+        .sort((a, b) => calcDue(b) - calcDue(a));
+
+      const totalDue = dueList.reduce((sum, o) => sum + calcDue(o), 0);
+      document.getElementById('dueLedgerTotal').textContent = formatBDT(totalDue);
+      document.getElementById('dueLedgerSubtitle').textContent = `${dueList.length} unpaid order(s) in ${formatMonthTitle(selectedMonth)}`;
+
+      const tbody = document.getElementById('dueTableBody');
+      const empty = document.getElementById('emptyDueState');
+
+      if (dueList.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      tbody.innerHTML = dueList.map(o => {
+        const due = calcDue(o);
+        return `
+          <tr class="hover:bg-rose-50/30 transition-colors">
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <div class="font-bold text-slate-900">#${escapeHTML(o.memoNo)}</div>
+              <div class="text-xs text-slate-500">${formatDateShort(o.date)}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-bold text-slate-800">${escapeHTML(o.customerName)}</div>
+              ${o.phone ? `<a href="tel:${escapeHTML(o.phone)}" class="text-xs text-brand-600 hover:underline inline-flex items-center gap-1"><i data-lucide="phone-call" class="w-3 h-3"></i>${escapeHTML(o.phone)}</a>` : '<span class="text-xs text-slate-400">No phone</span>'}
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-medium text-slate-800">${escapeHTML(o.product)}</div>
+              <div class="text-xs text-slate-500">${escapeHTML(o.quantity || '-')}</div>
+            </td>
+            <td class="py-3.5 px-4 text-right font-semibold text-slate-700">${formatBDT(o.totalAmount)}</td>
+            <td class="py-3.5 px-4 text-right font-semibold text-emerald-600">${formatBDT(o.paidAmount)}</td>
+            <td class="py-3.5 px-4 text-right font-extrabold text-rose-600">${formatBDT(due)}</td>
+            <td class="py-3.5 px-4 text-right">
+              <button onclick="openPayModal('${o.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors">
+                Collect Payment
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderMonthReport(monthOrders) {
+      document.getElementById('reportPeriodTitle').textContent = `${formatMonthTitle(selectedMonth)} — Financial Report`;
+
+      const active = monthOrders.filter(o => o.deliveryStatus !== 'Cancelled');
+      let gross = 0, discount = 0, paid = 0, due = 0;
+      const dailyMap = {};
+
+      active.forEach(o => {
+        const t = Number(o.totalAmount) || 0;
+        const d = Number(o.discount) || 0;
+        const p = Number(o.paidAmount) || 0;
+        const u = calcDue(o);
+        gross += t;
+        discount += d;
+        paid += p;
+        due += u;
+
+        const dayKey = (o.date || 'Unknown').slice(5); // MM-DD
+        if (!dailyMap[dayKey]) dailyMap[dayKey] = { total: 0, paid: 0 };
+        dailyMap[dayKey].total += t;
+        dailyMap[dayKey].paid += p;
+      });
+
+      document.getElementById('repGross').textContent = formatBDT(gross);
+      document.getElementById('repDiscount').textContent = formatBDT(discount);
+      document.getElementById('repPaid').textContent = formatBDT(paid);
+      document.getElementById('repDue').textContent = formatBDT(due);
+
+      // 1. Paid vs Due Doughnut Chart
+      const ctx1 = document.getElementById('paidDueChart').getContext('2d');
+      if (paidDueChartInstance) paidDueChartInstance.destroy();
+      paidDueChartInstance = new Chart(ctx1, {
+        type: 'doughnut',
+        data: {
+          labels: ['Paid (৳)', 'Due (৳)'],
+          datasets: [{
+            data: [paid, due],
+            backgroundColor: ['#10b981', '#f43f5e'],
+            borderWidth: 0,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '68%',
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, padding: 16 } }
+          }
+        }
+      });
+
+      // 2. Daily Sales Bar Chart
+      const sortedDays = Object.keys(dailyMap).sort();
+      const ctx2 = document.getElementById('dailySalesChart').getContext('2d');
+      if (dailySalesChartInstance) dailySalesChartInstance.destroy();
+      dailySalesChartInstance = new Chart(ctx2, {
+        type: 'bar',
+        data: {
+          labels: sortedDays,
+          datasets: [
+            {
+              label: 'Total Billed (৳)',
+              data: sortedDays.map(k => dailyMap[k].total),
+              backgroundColor: '#6366f1',
+              borderRadius: 6
+            },
+            {
+              label: 'Collected (৳)',
+              data: sortedDays.map(k => dailyMap[k].paid),
+              backgroundColor: '#10b981',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true } }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. ORDER CRUD & QUICK ACTIONS
+    // =========================================================================
+    function suggestNextMemo() {
+      const nums = orders.map(o => parseInt(o.memoNo, 10)).filter(n => !isNaN(n));
+      return nums.length ? String(Math.max(...nums) + 1) : '4201';
+    }
+
+    function openOrderModal(id = null) {
+      const modal = document.getElementById('orderModal');
+      const form = document.getElementById('orderForm');
+      form.reset();
+
+      if (id) {
+        const o = orders.find(x => x.id === id);
+        if (!o) return;
+        document.getElementById('orderModalTitle').textContent = `Edit Order #${o.memoNo}`;
+        document.getElementById('orderId').value = o.id;
+        document.getElementById('fDate').value = o.date || '';
+        document.getElementById('fMemo').value = o.memoNo || '';
+        document.getElementById('fDeliveryStatus').value = o.deliveryStatus || 'In Progress';
+        document.getElementById('fCustomer').value = o.customerName || '';
+        document.getElementById('fPhone').value = o.phone || '';
+        document.getElementById('fProduct').value = o.product || '';
+        document.getElementById('fQty').value = o.quantity || '';
+        document.getElementById('fTotal').value = o.totalAmount || 0;
+        document.getElementById('fDiscount').value = o.discount || 0;
+        document.getElementById('fPaid').value = o.paidAmount || 0;
+        document.getElementById('fDeliveryDate').value = o.deliveryDate || '';
+        document.getElementById('fNote').value = o.note || '';
+      } else {
+        document.getElementById('orderModalTitle').textContent = 'New Order';
+        document.getElementById('orderId').value = '';
+        const today = new Date().toISOString().slice(0, 10);
+        document.getElementById('fDate').value = today;
+        document.getElementById('fMemo').value = suggestNextMemo();
+        document.getElementById('fDeliveryStatus').value = 'In Progress';
+        document.getElementById('fTotal').value = '';
+        document.getElementById('fDiscount').value = 0;
+        document.getElementById('fPaid').value = 0;
+      }
+
+      recalcFormTotals();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeOrderModal() {
+      const modal = document.getElementById('orderModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setFullPaid() {
+      const total = Number(document.getElementById('fTotal').value) || 0;
+      const discount = Number(document.getElementById('fDiscount').value) || 0;
+      document.getElementById('fPaid').value = Math.max(0, total - discount);
+      recalcFormTotals();
+    }
+
+    function recalcFormTotals() {
+      const total = Number(document.getElementById('fTotal').value) || 0;
+      const discount = Number(document.getElementById('fDiscount').value) || 0;
+      const paid = Number(document.getElementById('fPaid').value) || 0;
+      const due = Math.max(0, total - discount - paid);
+
+      document.getElementById('fDuePreview').textContent = formatBDT(due);
+      const badge = document.getElementById('fPaymentStatusPreview');
+      if (due <= 0) {
+        badge.textContent = 'Paid';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
+      } else if (paid > 0) {
+        badge.textContent = 'Partial Due';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700';
+      } else {
+        badge.textContent = 'Due';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700';
+      }
+    }
+
+    function saveOrder(e) {
+      e.preventDefault();
+      const id = document.getElementById('orderId').value;
+      const payload = {
+        id: id || ('ord_' + Date.now()),
+        date: document.getElementById('fDate').value,
+        memoNo: document.getElementById('fMemo').value.trim(),
+        deliveryStatus: document.getElementById('fDeliveryStatus').value,
+        customerName: document.getElementById('fCustomer').value.trim(),
+        phone: document.getElementById('fPhone').value.trim(),
+        product: document.getElementById('fProduct').value.trim(),
+        quantity: document.getElementById('fQty').value.trim(),
+        totalAmount: Number(document.getElementById('fTotal').value) || 0,
+        discount: Number(document.getElementById('fDiscount').value) || 0,
+        paidAmount: Number(document.getElementById('fPaid').value) || 0,
+        deliveryDate: document.getElementById('fDeliveryDate').value,
+        note: document.getElementById('fNote').value.trim()
+      };
+
+      if (id) {
+        const idx = orders.findIndex(x => x.id === id);
+        if (idx !== -1) orders[idx] = payload;
+        showToast(`Order #${payload.memoNo} updated`);
+      } else {
+        orders.unshift(payload);
+        isDemoData = false;
+        showToast(`Order #${payload.memoNo} added`);
+      }
+
+      saveToStorage();
+      populateMonthDropdown(false);
+      closeOrderModal();
+      renderAll();
+    }
+
+    function quickAdvanceStatus(id, newStatus) {
+      const o = orders.find(x => x.id === id);
+      if (!o) return;
+      o.deliveryStatus = newStatus;
+      if (newStatus === 'Delivered' && !o.deliveryDate) {
+        o.deliveryDate = new Date().toISOString().slice(0, 10);
+      }
+      saveToStorage();
+      renderAll();
+      showToast(`Order #${o.memoNo} marked as ${newStatus}`);
+    }
+
+    function confirmDeleteOrder(id) {
+      const o = orders.find(x => x.id === id);
+      if (!o) return;
+      openConfirmModal(
+        `Delete Order #${o.memoNo}?`,
+        `Are you sure you want to delete ${o.customerName}'s order? This cannot be undone.`,
+        () => {
+          orders = orders.filter(x => x.id !== id);
+          saveToStorage();
+          populateMonthDropdown(false);
+          renderAll();
+          showToast(`Order #${o.memoNo} deleted`);
+        }
+      );
+    }
+
+    // =========================================================================
+    // 7. COLLECT DUE PAYMENT MODAL
+    // =========================================================================
+    function openPayModal(id) {
+      const o = orders.find(x => x.id === id);
+      if (!o) return;
+      const due = calcDue(o);
+      document.getElementById('payOrderId').value = o.id;
+      document.getElementById('payCustomerName').textContent = o.customerName;
+      document.getElementById('payMemoNo').textContent = '#' + o.memoNo;
+      document.getElementById('payCurrentDue').textContent = formatBDT(due);
+      const input = document.getElementById('payAmountInput');
+      input.value = due;
+      input.max = due;
+
+      const modal = document.getElementById('payModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePayModal() {
+      const modal = document.getElementById('payModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function fillFullDue() {
+      const id = document.getElementById('payOrderId').value;
+      const o = orders.find(x => x.id === id);
+      if (o) document.getElementById('payAmountInput').value = calcDue(o);
+    }
+
+    function submitPayment(e) {
+      e.preventDefault();
+      const id = document.getElementById('payOrderId').value;
+      const amount = Number(document.getElementById('payAmountInput').value) || 0;
+      const o = orders.find(x => x.id === id);
+      if (!o || amount <= 0) return;
+
+      o.paidAmount = (Number(o.paidAmount) || 0) + amount;
+      saveToStorage();
+      closePayModal();
+      renderAll();
+      showToast(`Collected ${formatBDT(amount)} from ${o.customerName}`);
+    }
+
+    // =========================================================================
+    // 8. CUSTOM CONFIRMATION MODAL
+    // =========================================================================
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmModal();
+    });
+
+    // =========================================================================
+    // 9. DATA EXPORT / BACKUP / RESTORE / CLEAR
+    // =========================================================================
+    function exportCSV(dueOnly = false) {
+      let list = getMonthFilteredOrders();
+      if (dueOnly) list = list.filter(o => o.deliveryStatus !== 'Cancelled' && calcDue(o) > 0);
+
+      const headers = ['Date', 'Memo No', 'Customer Name', 'Phone No', 'Products', 'Quantity', 'Delivery Status', 'Payment Status', 'Total Amount', 'Discount', 'Paid Amount', 'Due Amount', 'Delivery Date', 'Note'];
+      const rows = list.map(o => [
+        o.date, o.memoNo, o.customerName, o.phone, o.product, o.quantity,
+        o.deliveryStatus, getPaymentStatus(o), o.totalAmount, o.discount || 0,
+        o.paidAmount, calcDue(o), o.deliveryDate || '', o.note || ''
+      ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Office_Orders_${dueOnly ? 'Due_' : ''}${selectedMonth === 'ALL' ? 'All' : selectedMonth}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exported successfully');
+    }
+
+    function backupJSON() {
+      const blob = new Blob([JSON.stringify(orders, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `PrintFlow_CRM_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON backup downloaded');
+    }
+
+    function restoreJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed)) throw new Error('Invalid format');
+          orders = parsed;
+          isDemoData = false;
+          saveToStorage();
+          populateMonthDropdown(true);
+          renderAll();
+          showToast(`Restored ${orders.length} orders from backup`);
+        } catch (err) {
+          showToast('Invalid JSON backup file');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllData() {
+      orders = [];
+      isDemoData = false;
+      saveToStorage();
+      populateMonthDropdown(false);
+      renderAll();
+      showToast('All data cleared');
+    }
+
+    // =========================================================================
+    // 10. SMART EXCEL (.XLSX / .XLS / .CSV) IMPORTER
+    // =========================================================================
+    function openImportModal() {
+      parsedSheets = [];
+      document.getElementById('excelFileInput').value = '';
+      document.getElementById('excelFileNameDisplay').textContent = 'Accepts .xlsx, .xls, and .csv files — 100% processed locally in your browser';
+      document.getElementById('importConfigSection').classList.add('hidden');
+      document.getElementById('confirmImportBtn').disabled = true;
+      document.getElementById('importFooterNote').textContent = 'Select an Excel file to begin';
+
+      const modal = document.getElementById('importModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeImportModal() {
+      const modal = document.getElementById('importModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateImportModeUI() {
+      const mode = document.querySelector('input[name="importMode"]:checked').value;
+      const repLabel = document.getElementById('modeReplaceLabel');
+      const mrgLabel = document.getElementById('modeMergeLabel');
+      if (mode === 'replace') {
+        repLabel.className = 'flex items-start gap-3 p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer';
+        mrgLabel.className = 'flex items-start gap-3 p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 cursor-pointer';
+      } else {
+        mrgLabel.className = 'flex items-start gap-3 p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer';
+        repLabel.className = 'flex items-start gap-3 p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 cursor-pointer';
+      }
+    }
+
+    function handleExcelInput(e) {
+      const file = e.target.files[0];
+      if (file) processExcelFile(file);
+    }
+
+    // Drag & Drop support
+    const dropZone = document.getElementById('excelDropZone');
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-emerald-500', 'bg-emerald-50/50');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-emerald-500', 'bg-emerald-50/50');
+      });
+    });
+    dropZone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer.files[0];
+      if (file) processExcelFile(file);
+    });
+
+    // Helper: Convert Excel serial / Date / string -> YYYY-MM-DD
+    function parseExcelDate(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (val instanceof Date && !isNaN(val)) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, '0');
+        const d = String(val.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      if (typeof val === 'number' && val > 25000 && val < 70000) {
+        const utcDays = Math.floor(val - 25569);
+        const dateObj = new Date(utcDays * 86400 * 1000);
+        if (!isNaN(dateObj)) {
+          const y = dateObj.getUTCFullYear();
+          const m = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
+          const d = String(dateObj.getUTCDate()).padStart(2, '0');
+          return `${y}-${m}-${d}`;
+        }
+      }
+      const str = String(val).trim();
+      if (!str) return '';
+      const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (isoMatch) {
+        return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
+      }
+      const dmyMatch = str.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
+      if (dmyMatch) {
+        let yr = dmyMatch[3];
+        if (yr.length === 2) yr = '20' + yr;
+        return `${yr}-${dmyMatch[2].padStart(2, '0')}-${dmyMatch[1].padStart(2, '0')}`;
+      }
+      const parsed = new Date(str);
+      if (!isNaN(parsed) && parsed.getFullYear() > 2000) {
+        return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+      }
+      return '';
+    }
+
+    // Helper: Derive fallback YYYY-MM-01 from sheet name
+    function deriveDateFromSheetName(sheetName) {
+      const months = {
+        jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03',
+        apr: '04', april: '04', may: '05', jun: '06', june: '06', jul: '07', july: '07',
+        aug: '08', august: '08', sep: '09', sept: '09', september: '09',
+        oct: '10', october: '10', nov: '11', november: '11', dec: '12', december: '12'
+      };
+      const lower = sheetName.toLowerCase();
+      let foundMonth = null;
+      for (const [k, v] of Object.entries(months)) {
+        if (lower.includes(k)) { foundMonth = v; break; }
+      }
+      if (!foundMonth) return new Date().toISOString().slice(0, 10);
+      const yearMatch = lower.match(/20\d{2}/);
+      const year = yearMatch ? yearMatch[0] : (Number(foundMonth) >= 10 ? '2025' : '2026');
+      return `${year}-${foundMonth}-01`;
+    }
+
+    // Helper: Clean Bangladeshi phone numbers
+    function cleanBDPhone(val) {
+      if (val === null || val === undefined) return '';
+      let s = String(val).trim().replace(/^[;:'"\s]+/, '').replace(/\s+/g, '');
+      if (!s || /^(no|nan|n\/a|-|none|null)$/i.test(s)) return '';
+      if (/^1\d{9}$/.test(s)) s = '0' + s;
+      return s;
+    }
+
+    // Helper: Parse numeric currency safely
+    function parseAmount(val) {
+      if (typeof val === 'number') return isNaN(val) ? 0 : Math.max(0, Math.round(val));
+      if (!val) return 0;
+      const cleaned = String(val).replace(/[^0-9.-]/g, '');
+      const n = parseFloat(cleaned);
+      return isNaN(n) ? 0 : Math.max(0, Math.round(n));
+    }
+
+    // Helper: Normalize Delivery Status
+    function normalizeDeliveryStatus(val) {
+      const s = String(val || '').trim().toLowerCase();
+      if (!s) return 'In Progress';
+      if (s.includes('cancel')) return 'Cancelled';
+      if (s.includes('delev') || s.includes('deliv')) return 'Delivered';
+      if (s.includes('done') || s.includes('ready')) return 'Done';
+      if (s.includes('prog') || s.includes('pend')) return 'In Progress';
+      return 'In Progress';
+    }
+
+    // Core parser for a single sheet's 2D array
+    function parseSheetRows(sheetName, matrix) {
+      if (!matrix || matrix.length === 0) return [];
+
+      let headerIdx = -1;
+      for (let r = 0; r < Math.min(5, matrix.length); r++) {
+        const rowStr = (matrix[r] || []).map(c => String(c || '').toLowerCase()).join(' | ');
+        if (rowStr.includes('memo') || rowStr.includes('customer') || rowStr.includes('cuatomer') || rowStr.includes('total amount') || rowStr.includes('paid / due')) {
+          headerIdx = r;
+          break;
+        }
+      }
+
+      const colMap = {
+        date: 0, memo: 1, customer: 2, phone: 3, product: 4, qty: 5,
+        deliveryStatus: 6, paidDue: 7, total: 8, due: 9, deliveryDate: 10, note: 11, discount: -1
+      };
+
+      let startRow = 0;
+
+      if (headerIdx !== -1) {
+        startRow = headerIdx + 1;
+        const headers = matrix[headerIdx].map(h => String(h || '').trim().toLowerCase());
+        headers.forEach((h, idx) => {
+          if (h === 'date' || (idx === 0 && h === '')) colMap.date = idx;
+          else if (h.includes('memo')) colMap.memo = idx;
+          else if (h.includes('customer') || h.includes('cuatomer') || h.includes('client')) colMap.customer = idx;
+          else if (h.includes('phone') || h.includes('mobile')) colMap.phone = idx;
+          else if (h.includes('product') || h.includes('item')) colMap.product = idx;
+          else if (h.includes('qty') || h.includes('quant')) colMap.qty = idx;
+          else if (h.includes('status') && !h.includes('pay')) colMap.deliveryStatus = idx;
+          else if (h.includes('paid') && h.includes('due')) colMap.paidDue = idx;
+          else if (h.includes('total')) colMap.total = idx;
+          else if (h.includes('due') && h.includes('amount')) colMap.due = idx;
+          else if (h.includes('delev') || h.includes('deliv')) colMap.deliveryDate = idx;
+          else if (h.includes('discount')) colMap.discount = idx;
+          else if (h.includes('note') || h.includes('remark')) colMap.note = idx;
+        });
+      } else {
+        const firstRow = matrix[0] || [];
+        const looksLikeDate = !!parseExcelDate(firstRow[0]);
+        if (!looksLikeDate) return [];
+        startRow = 0;
+      }
+
+      const fallbackDate = deriveDateFromSheetName(sheetName);
+      let lastValidDate = fallbackDate;
+      const results = [];
+
+      for (let r = startRow; r < matrix.length; r++) {
+        const row = matrix[r];
+        if (!row || row.length === 0) continue;
+
+        const customerName = String(row[colMap.customer] ?? '').trim();
+        const product = String(row[colMap.product] ?? '').trim();
+        const memoRaw = String(row[colMap.memo] ?? '').trim();
+        const totalAmount = parseAmount(row[colMap.total]);
+
+        if (!customerName && !product && totalAmount === 0) continue;
+        if (/^(total|grand total|sub ?total|summary)$/i.test(customerName) || /^(total|grand total)$/i.test(memoRaw)) continue;
+
+        let dateStr = parseExcelDate(row[colMap.date]);
+        if (dateStr) {
+          lastValidDate = dateStr;
+        } else {
+          dateStr = lastValidDate;
+        }
+
+        const deliveryStatus = normalizeDeliveryStatus(row[colMap.deliveryStatus]);
+        const paidDueRaw = String(row[colMap.paidDue] ?? '').trim().toLowerCase();
+        const discount = colMap.discount >= 0 ? parseAmount(row[colMap.discount]) : 0;
+        let dueAmount = parseAmount(row[colMap.due]);
+
+        if (deliveryStatus === 'Cancelled' || paidDueRaw.includes('cancel')) {
+          dueAmount = 0;
+        } else if (paidDueRaw === 'paid') {
+          dueAmount = 0;
+        } else if (paidDueRaw.includes('due') && dueAmount === 0) {
+          dueAmount = Math.max(0, totalAmount - discount);
+        }
+
+        const netTotal = Math.max(0, totalAmount - discount);
+        const paidAmount = deliveryStatus === 'Cancelled' ? 0 : Math.max(0, netTotal - dueAmount);
+
+        results.push({
+          id: `imp_${Date.now()}_${r}_${Math.random().toString(36).slice(2, 6)}`,
+          date: dateStr,
+          memoNo: memoRaw || '-',
+          customerName: customerName || 'Walk-in Customer',
+          phone: cleanBDPhone(row[colMap.phone]),
+          product: product || 'General Print',
+          quantity: String(row[colMap.qty] ?? '').trim(),
+          deliveryStatus: paidDueRaw.includes('cancel') ? 'Cancelled' : deliveryStatus,
+          totalAmount,
+          discount,
+          paidAmount,
+          deliveryDate: parseExcelDate(row[colMap.deliveryDate]),
+          note: String(row[colMap.note] ?? '').trim()
+        });
+      }
+
+      return results;
+    }
+
+    function processExcelFile(file) {
+      document.getElementById('excelFileNameDisplay').textContent = `Reading "${file.name}"...`;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+
+          parsedSheets = workbook.SheetNames.map(name => {
+            const ws = workbook.Sheets[name];
+            const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+            const rows = parseSheetRows(name, matrix);
+            return { name, rows, selected: rows.length > 0 };
+          });
+
+          document.getElementById('excelFileNameDisplay').textContent = `Loaded "${file.name}" (${workbook.SheetNames.length} sheets)`;
+          document.getElementById('importConfigSection').classList.remove('hidden');
+          renderSheetCheckboxes();
+          renderImportPreview();
+        } catch (err) {
+          console.error('Excel parse error:', err);
+          document.getElementById('excelFileNameDisplay').textContent = 'Failed to parse file. Please upload a valid .xlsx, .xls, or .csv file.';
+          showToast('Error reading Excel file');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function renderSheetCheckboxes() {
+      const container = document.getElementById('sheetCheckboxList');
+      const validSheets = parsedSheets.filter(s => s.rows.length > 0).length;
+      document.getElementById('importSheetSummary').textContent = `${parsedSheets.length} sheets found (${validSheets} with valid orders)`;
+
+      container.innerHTML = parsedSheets.map((s, idx) => `
+        <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${s.rows.length > 0 ? 'bg-white border-slate-200 hover:border-emerald-400 cursor-pointer' : 'bg-slate-100/70 border-slate-200/60 opacity-60 cursor-not-allowed'} text-xs transition-colors">
+          <span class="flex items-center gap-2 truncate">
+            <input type="checkbox" ${s.selected ? 'checked' : ''} ${s.rows.length === 0 ? 'disabled' : ''} onchange="toggleSingleSheet(${idx}, this.checked)" class="accent-emerald-600 rounded" />
+            <span class="font-semibold text-slate-800 truncate" title="${escapeHTML(s.name)}">${escapeHTML(s.name)}</span>
+          </span>
+          <span class="px-1.5 py-0.5 rounded-md font-bold shrink-0 ${s.rows.length > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-500'}">${s.rows.length}</span>
+        </label>
+      `).join('');
+    }
+
+    function toggleSingleSheet(idx, checked) {
+      parsedSheets[idx].selected = checked;
+      renderImportPreview();
+    }
+
+    function toggleAllSheets(selectAll) {
+      parsedSheets.forEach(s => {
+        s.selected = selectAll && s.rows.length > 0;
+      });
+      renderSheetCheckboxes();
+      renderImportPreview();
+    }
+
+    function getSelectedImportOrders() {
+      return parsedSheets.filter(s => s.selected).flatMap(s => s.rows);
+    }
+
+    function renderImportPreview() {
+      const selectedOrders = getSelectedImportOrders();
+      const tbody = document.getElementById('importPreviewBody');
+      const confirmBtn = document.getElementById('confirmImportBtn');
+
+      document.getElementById('previewTotalBadge').textContent = `${selectedOrders.length.toLocaleString()} valid orders ready`;
+      document.getElementById('importFooterNote').textContent = selectedOrders.length > 0
+        ? `Ready to import ${selectedOrders.length.toLocaleString()} orders`
+        : 'Select at least one sheet with valid orders';
+      confirmBtn.disabled = selectedOrders.length === 0;
+
+      const previewSlice = selectedOrders.slice(0, 6);
+      if (previewSlice.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-400">No orders selected for preview</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = previewSlice.map(o => {
+        const due = calcDue(o);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 whitespace-nowrap font-medium text-slate-700">${escapeHTML(o.date)}</td>
+            <td class="py-2 px-3 whitespace-nowrap font-bold text-slate-900">#${escapeHTML(o.memoNo)}</td>
+            <td class="py-2 px-3 font-semibold text-slate-800">${escapeHTML(o.customerName)}</td>
+            <td class="py-2 px-3 whitespace-nowrap text-slate-600">${escapeHTML(o.phone || '-')}</td>
+            <td class="py-2 px-3 text-slate-700">${escapeHTML(o.product)}</td>
+            <td class="py-2 px-3 whitespace-nowrap">${deliveryBadgeHTML(o.deliveryStatus)}</td>
+            <td class="py-2 px-3 whitespace-nowrap">${paymentBadgeHTML(getPaymentStatus(o))}</td>
+            <td class="py-2 px-3 whitespace-nowrap text-right font-bold text-slate-900">${formatBDT(o.totalAmount)}</td>
+            <td class="py-2 px-3 whitespace-nowrap text-right font-bold ${due > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatBDT(due)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function confirmExcelImport() {
+      const incoming = getSelectedImportOrders();
+      if (incoming.length === 0) return;
+
+      const mode = document.querySelector('input[name="importMode"]:checked').value;
+      let importedCount = 0;
+
+      if (mode === 'replace') {
+        orders = incoming;
+        importedCount = incoming.length;
+      } else {
+        const existingKeys = new Set(
+          orders.map(o => `${o.date}|${String(o.memoNo).toLowerCase()}|${String(o.customerName).toLowerCase()}`)
+        );
+        const uniqueNew = incoming.filter(o => {
+          const key = `${o.date}|${String(o.memoNo).toLowerCase()}|${String(o.customerName).toLowerCase()}`;
+          if (existingKeys.has(key)) return false;
+          existingKeys.add(key);
+          return true;
+        });
+        orders = [...uniqueNew, ...orders];
+        importedCount = uniqueNew.length;
+      }
+
+      isDemoData = false;
+      currentPage = 1;
+      saveToStorage();
+      populateMonthDropdown(true);
+      closeImportModal();
+      renderAll();
+      showToast(`Successfully imported ${importedCount.toLocaleString()} orders!`);
+    }
+
+    // =========================================================================
+    // 11. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadOrders();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
